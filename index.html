@@ -1,0 +1,2038 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>1K 交租生存模擬器</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background: #14110f;
+      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      color: #2b211a;
+      overflow: hidden;
+    }
+
+    .game-shell {
+      width: 100%;
+      max-width: 430px;
+      height: 100vh;
+      max-height: 880px;
+      background: #f5efe6;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.75);
+      overflow: hidden;
+    }
+
+    /* 頂部深色資訊列 */
+    .top-bar {
+      background: linear-gradient(180deg, #271e19 0%, #1a1310 100%);
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      border-bottom: 2px solid #0e0a08;
+      z-index: 10;
+    }
+
+    .top-pill {
+      background: #140f0c;
+      border: 1px solid #4a3b31;
+      border-radius: 10px;
+      padding: 6px 10px;
+      color: #f3c477;
+      font-weight: 700;
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6);
+      white-space: nowrap;
+    }
+
+    .top-money {
+      flex: 1;
+      justify-content: flex-end;
+      gap: 4px;
+      font-size: 16px;
+    }
+
+    .top-money .num {
+      font-size: 20px;
+      color: #f5ba4b;
+    }
+
+    .top-money .unit {
+      font-size: 13px;
+      color: #e6d5c3;
+    }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      border: 1px solid #4a3b31;
+      background: linear-gradient(180deg, #362a23 0%, #221914 100%);
+      color: #f2e8dc;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 0 #100c0a;
+    }
+
+    .icon-btn:active {
+      transform: translateY(1px);
+    }
+
+    /* 狀態卡片區 */
+    .status-strip {
+      position: absolute;
+      top: 56px;
+      left: 10px;
+      right: 10px;
+      background: rgba(250, 245, 236, 0.96);
+      border-radius: 14px;
+      display: grid;
+      grid-template-columns: 1fr 1.35fr 1fr;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+      border: 1px solid #d7cbb9;
+      z-index: 8;
+      overflow: hidden;
+    }
+
+    .status-cell {
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .status-cell + .status-cell {
+      border-left: 1px solid #dfd4c4;
+    }
+
+    .status-label {
+      font-size: 12px;
+      color: #6b5b4e;
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+
+    .status-main {
+      font-size: 20px;
+      font-weight: 900;
+      color: #1e1712;
+      line-height: 1.2;
+    }
+
+    .status-sub {
+      font-size: 12px;
+      font-weight: 700;
+      color: #9e6b27;
+      margin-top: 2px;
+    }
+
+    .status-sub.done {
+      color: #2f8f53;
+    }
+
+    .energy-bar-wrap {
+      width: 100%;
+      height: 12px;
+      background: #ded6ca;
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 4px 0 4px;
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.2);
+    }
+
+    .energy-bar-fill {
+      height: 100%;
+      width: 85%;
+      background: linear-gradient(90deg, #32b65a, #4cd975);
+      border-radius: 999px;
+      transition: width 0.35s ease, background 0.35s ease;
+    }
+
+    .energy-text {
+      font-size: 13px;
+      font-weight: 800;
+      color: #2b211a;
+    }
+
+    /* 3D 房間舞台 */
+    .stage-wrap {
+      position: relative;
+      width: 100%;
+      flex: 1;
+      min-height: 280px;
+      background: #1a1410;
+      overflow: hidden;
+    }
+
+    #room-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .buff-badges {
+      position: absolute;
+      bottom: 16px;
+      left: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      z-index: 6;
+      pointer-events: none;
+    }
+
+    .buff-badge {
+      background: rgba(25, 18, 14, 0.82);
+      color: #ffd57e;
+      border: 1px solid rgba(255, 213, 126, 0.45);
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .toast-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 12;
+      padding-top: 60px;
+    }
+
+    .toast-item {
+      background: rgba(22, 16, 12, 0.88);
+      color: #fff6e8;
+      border: 1px solid #f0b65a;
+      padding: 8px 14px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 6px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+      animation: floatToast 1.8s ease forwards;
+      text-align: center;
+      max-width: 85%;
+    }
+
+    @keyframes floatToast {
+      0% { opacity: 0; transform: translateY(14px) scale(0.95); }
+      15% { opacity: 1; transform: translateY(0) scale(1); }
+      80% { opacity: 1; transform: translateY(-10px) scale(1); }
+      100% { opacity: 0; transform: translateY(-24px) scale(0.96); }
+    }
+
+    /* 底部操作面板（含鋸齒紙邊） */
+    .control-panel {
+      position: relative;
+      background: #f5efe6;
+      padding: 12px 12px 14px;
+      z-index: 9;
+    }
+
+    .control-panel::before {
+      content: "";
+      position: absolute;
+      top: -8px;
+      left: 0;
+      right: 0;
+      height: 8px;
+      background:
+        linear-gradient(135deg, transparent 50%, #f5efe6 50%) 0 0 / 14px 8px repeat-x,
+        linear-gradient(225deg, transparent 50%, #f5efe6 50%) 0 0 / 14px 8px repeat-x;
+    }
+
+    /* 分頁按鈕 */
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .tab-btn {
+      border: none;
+      border-radius: 10px;
+      padding: 8px 4px;
+      font-size: 14px;
+      font-weight: 800;
+      background: #e9dfd1;
+      color: #5b4d42;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      box-shadow: 0 2px 0 #d5c7b5;
+    }
+
+    .tab-btn.active {
+      background: linear-gradient(180deg, #f3a142 0%, #df8525 100%);
+      color: #ffffff;
+      box-shadow: 0 2px 0 #b86614;
+    }
+
+    .section-title {
+      font-size: 18px;
+      font-weight: 900;
+      color: #1f1712;
+      margin: 2px 2px 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .section-hint {
+      font-size: 12px;
+      font-weight: 600;
+      color: #7d6d5f;
+    }
+
+    /* 按鈕網格 */
+    .action-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .action-btn {
+      position: relative;
+      border: 2px solid #8f877d;
+      border-radius: 12px;
+      padding: 10px 8px;
+      background: linear-gradient(180deg, #8e887f 0%, #736d65 100%);
+      color: #ffffff;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.25), 0 3px 0 #524d46;
+      transition: transform 0.08s ease, filter 0.15s ease;
+    }
+
+    .action-btn:hover:not(:disabled) {
+      filter: brightness(1.07);
+    }
+
+    .action-btn:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.2), 0 1px 0 #524d46;
+    }
+
+    .action-btn.affordable {
+      border-color: #6b5d50;
+      background: linear-gradient(180deg, #746456 0%, #594b3f 100%);
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.22), 0 3px 0 #3d332a;
+    }
+
+    .action-btn.teal {
+      grid-column: 1 / -1;
+      border-color: #2f99a3;
+      background: linear-gradient(180deg, #2d9aa6 0%, #1c7682 100%);
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.28), 0 3px 0 #12515a;
+      padding: 11px 10px;
+    }
+
+    .action-btn.bought {
+      border-color: #568c65;
+      background: linear-gradient(180deg, #4b7d59 0%, #376042 100%);
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.2), 0 2px 0 #26422d;
+      opacity: 0.85;
+    }
+
+    .action-btn:disabled {
+      opacity: 0.52;
+      cursor: not-allowed;
+    }
+
+    .btn-name {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    }
+
+    .btn-meta {
+      font-size: 12px;
+      color: #f3ece2;
+      font-weight: 600;
+      opacity: 0.95;
+    }
+
+    .btn-effect {
+      font-size: 11px;
+      color: #ffe29e;
+      font-weight: 700;
+    }
+
+    /* 彈窗系統 */
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(12, 9, 7, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 30;
+      padding: 18px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 350px;
+      background: #faf4ea;
+      border: 2px solid #4a3b31;
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6);
+      color: #2b211a;
+    }
+
+    .modal-title {
+      font-size: 20px;
+      font-weight: 900;
+      margin: 0 0 10px;
+      text-align: center;
+    }
+
+    .modal-body {
+      font-size: 14px;
+      line-height: 1.65;
+      margin-bottom: 16px;
+      color: #46382e;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+    }
+
+    .modal-btn {
+      flex: 1;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      color: #fff;
+      background: linear-gradient(180deg, #2d9aa6 0%, #1c7682 100%);
+      box-shadow: 0 3px 0 #12515a;
+    }
+
+    .modal-btn.danger {
+      background: linear-gradient(180deg, #d15347 0%, #a8372c 100%);
+      box-shadow: 0 3px 0 #75221a;
+    }
+
+    .modal-btn.secondary {
+      background: linear-gradient(180deg, #8b7e72 0%, #6d6157 100%);
+      box-shadow: 0 3px 0 #4d443c;
+    }
+
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 6px 0;
+      border-bottom: 1px dashed #d7cbb9;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <div class="game-shell">
+    <!-- 頂部資訊列 -->
+    <div class="top-bar">
+      <div class="top-pill" id="top-time">第1天 18:30</div>
+      <div class="top-pill top-money">
+        <span class="num" id="top-money-num">0</span>
+        <span class="unit">日元</span>
+      </div>
+      <button class="icon-btn" id="btn-sound" title="切換音效">🔊</button>
+      <button class="icon-btn" id="btn-help" title="玩法說明">?</button>
+      <button class="icon-btn" id="btn-menu" title="選單">≡</button>
+    </div>
+
+    <!-- 懸浮狀態卡片 -->
+    <div class="status-strip">
+      <div class="status-cell">
+        <div class="status-label">錢包</div>
+        <div class="status-main" id="card-money">0日元</div>
+      </div>
+      <div class="status-cell">
+        <div class="status-label">離交租</div>
+        <div class="status-main" id="card-days">還有5天</div>
+        <div class="status-sub" id="card-rent-diff">還差28,000日元</div>
+      </div>
+      <div class="status-cell">
+        <div class="status-label">精力</div>
+        <div class="energy-bar-wrap">
+          <div class="energy-bar-fill" id="energy-bar"></div>
+        </div>
+        <div class="energy-text" id="energy-text">85 / 100</div>
+      </div>
+    </div>
+
+    <!-- 3D 日式 1K 房間 -->
+    <div class="stage-wrap">
+      <canvas id="room-canvas"></canvas>
+      <div class="buff-badges" id="buff-badges"></div>
+      <div class="toast-layer" id="toast-layer"></div>
+    </div>
+
+    <!-- 底部控制面板 -->
+    <div class="control-panel">
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="eat">🍚 吃飯</button>
+        <button class="tab-btn" data-tab="work">💼 打工</button>
+        <button class="tab-btn" data-tab="rest">🛌 休息</button>
+        <button class="tab-btn" data-tab="out">🚶 外出</button>
+      </div>
+      <div class="section-title">
+        <span id="section-title-text">吃飯</span>
+        <span class="section-hint" id="section-hint-text">補充精力與狀態</span>
+      </div>
+      <div class="action-grid" id="action-grid"></div>
+    </div>
+
+    <!-- 通用彈窗 -->
+    <div class="modal-backdrop" id="modal-backdrop">
+      <div class="modal-card">
+        <h3 class="modal-title" id="modal-title">標題</h3>
+        <div class="modal-body" id="modal-body"></div>
+        <div class="modal-actions" id="modal-actions"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ============================
+    // 1. 遊戲資料與狀態
+    // ============================
+    const SAVE_KEY = "jp_1k_rent_survival_v1";
+
+    const DEFAULT_STATE = () => ({
+      day: 1,
+      minutes: 18 * 60 + 30, // 18:30
+      money: 0,
+      energy: 85,
+      maxEnergy: 100,
+      cycle: 1,
+      rentAmount: 28000,
+      rentDueDay: 6, // 第 1~5 天結束後進入第 6 天早上結算
+      activeTab: "eat",
+      soundOn: true,
+      workBonusRate: 0, // 來自高檔餐點的下次打工加成
+      luckBuff: false,  // 來自神社參拜的好運加成
+      items: {
+        fan: false,     // 二手電風扇：打工精力消耗 -12%
+        tv: false,      // 二手小電視：休息回復 +20%
+        cushion: false  // 高級坐墊：吃飯回復 +15%
+      },
+      stats: {
+        totalEarned: 0,
+        totalSpent: 0,
+        rentPaidCount: 0,
+        mealsEaten: 0,
+        jobsDone: 0
+      },
+      gameOver: false
+    });
+
+    let state = loadState();
+
+    const ACTIONS = {
+      eat: {
+        title: "吃飯",
+        hint: "吃好一點能提升下次打工效率",
+        list: [
+          { id: "sprouts", name: "炒豆芽", cost: 30, energy: 8, mins: 30, foodType: "plate", desc: "精力+8｜30分" },
+          { id: "cupnoodle", name: "杯麵", cost: 150, energy: 18, mins: 30, foodType: "cup", desc: "精力+18｜30分" },
+          { id: "bento", name: "海苔便當", cost: 400, energy: 32, mins: 30, foodType: "bento", desc: "精力+32｜30分" },
+          { id: "donburi", name: "差不多蓋飯", cost: 600, energy: 45, mins: 45, foodType: "bowl", desc: "精力+45｜45分" },
+          { id: "sushi", name: "迴轉壽司", cost: 1500, energy: 75, mins: 60, workBuff: 0.15, foodType: "sushi", desc: "精力+75｜下次打工+15%" },
+          { id: "yakiniku", name: "一個人烤肉", cost: 3000, energy: 100, mins: 90, workBuff: 0.30, foodType: "meat", desc: "精力回滿｜下次打工+30%" },
+          { id: "water", name: "水", cost: 0, energy: 4, mins: 15, foodType: "water", teal: true, desc: "免費止渴｜精力+4｜15分" }
+        ]
+      },
+      work: {
+        title: "打工",
+        hint: "消耗精力賺取房租，有機率觸發小費",
+        list: [
+          { id: "flyer", name: "街頭發傳單", pay: 2200, energyCost: 20, mins: 120, desc: "耗精力20｜2小時" },
+          { id: "konbini", name: "便利商店", pay: 3800, energyCost: 30, mins: 180, desc: "耗精力30｜3小時" },
+          { id: "dishwash", name: "居酒屋洗碗", pay: 5400, energyCost: 42, mins: 240, desc: "耗精力42｜4小時" },
+          { id: "warehouse", name: "物流倉庫理貨", pay: 7600, energyCost: 56, mins: 300, desc: "耗精力56｜5小時" },
+          { id: "nightshift", name: "超商大夜班", pay: 10400, energyCost: 68, mins: 360, desc: "耗精力68｜6小時" },
+          { id: "construction", name: "工地搬磚", pay: 12500, energyCost: 78, mins: 360, desc: "耗精力78｜6小時" }
+        ]
+      },
+      rest: {
+        title: "休息",
+        hint: "省錢恢復精力，睡過頭會推進天數",
+        list: [
+          { id: "zoneout", name: "發呆放空", energy: 12, mins: 60, desc: "精力+12｜1小時" },
+          { id: "nap", name: "榻榻米小睡", energy: 28, mins: 120, desc: "精力+28｜2小時" },
+          { id: "stretch", name: "拉筋泡澡", energy: 22, mins: 90, desc: "精力+22｜1.5小時" },
+          { id: "deepnap", name: "熟睡補眠", energy: 50, mins: 240, desc: "精力+50｜4小時" },
+          { id: "sleep_next", name: "睡到隔天 08:00", energy: 85, sleepToMorning: true, teal: true, desc: "大幅恢復精力並直接進入明天早上" }
+        ]
+      },
+      out: {
+        title: "外出",
+        hint: "試試手氣或添購二手家具改善生活",
+        list: [
+          { id: "scratch", name: "刮刮樂", cost: 500, mins: 30, type: "gamble", desc: "有機會中 10,000 日元" },
+          { id: "shrine", name: "神社參拜", cost: 100, mins: 60, type: "shrine", desc: "祈求打工好運加成" },
+          { id: "buy_fan", name: "二手電風扇", cost: 4500, mins: 60, type: "item", itemKey: "fan", desc: "永久：打工精力消耗 -12%" },
+          { id: "buy_cushion", name: "高級厚坐墊", cost: 6000, mins: 60, type: "item", itemKey: "cushion", desc: "永久：吃飯精力回復 +15%" },
+          { id: "buy_tv", name: "二手小電視", cost: 8500, mins: 60, type: "item", itemKey: "tv", desc: "永久：休息精力回復 +20%" },
+          { id: "walk", name: "河堤散步", cost: 0, mins: 60, type: "walk", desc: "免費透氣，有機會撿到零錢" }
+        ]
+      }
+    };
+
+    // ============================
+    // 2. 音效合成器 (Web Audio API)
+    // ============================
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    let audioCtx = null;
+
+    function playTone(freq, duration = 0.12, type = "sine", volume = 0.12, delay = 0) {
+      if (!state.soundOn) return;
+      if (!audioCtx) audioCtx = new AudioCtx();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime + delay);
+
+      gain.gain.setValueAtTime(0.001, audioCtx.currentTime + delay);
+      gain.gain.exponentialRampToValueAtTime(volume, audioCtx.currentTime + delay + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + delay + duration);
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(audioCtx.currentTime + delay);
+      osc.stop(audioCtx.currentTime + delay + duration + 0.02);
+    }
+
+    const sfx = {
+      click: () => playTone(520, 0.07, "triangle", 0.08),
+      eat: () => { playTone(440, 0.09, "sine", 0.1); playTone(660, 0.12, "sine", 0.1, 0.08); },
+      coin: () => { playTone(987, 0.09, "sine", 0.11); playTone(1318, 0.18, "sine", 0.11, 0.08); },
+      rest: () => { playTone(330, 0.18, "sine", 0.08); playTone(262, 0.25, "sine", 0.08, 0.14); },
+      error: () => { playTone(200, 0.15, "sawtooth", 0.07); playTone(150, 0.2, "sawtooth", 0.07, 0.1); },
+      fanfare: () => {
+        playTone(523, 0.12, "triangle", 0.11, 0);
+        playTone(659, 0.12, "triangle", 0.11, 0.1);
+        playTone(784, 0.14, "triangle", 0.11, 0.2);
+        playTone(1046, 0.28, "triangle", 0.12, 0.32);
+      }
+    };
+
+    // ============================
+    // 3. 存檔管理
+    // ============================
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (!raw) return DEFAULT_STATE();
+        const parsed = JSON.parse(raw);
+        return Object.assign(DEFAULT_STATE(), parsed, {
+          items: Object.assign(DEFAULT_STATE().items, parsed.items || {}),
+          stats: Object.assign(DEFAULT_STATE().stats, parsed.stats || {})
+        });
+      } catch {
+        return DEFAULT_STATE();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+      } catch {}
+    }
+
+    // ============================
+    // 4. Three.js 3D 日式 1K 套房
+    // ============================
+    let scene, camera, renderer;
+    let ambientLight, ceilingLight, windowLight, skyMesh, bulbMesh;
+    let characterGroup, foodGroup, fanProp, fanBlades, tvProp, cushionMesh;
+    let charAnim = { mode: "idle", timer: 0 };
+
+    function createTatamiTexture() {
+      const c = document.createElement("canvas");
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#8a8b48";
+      ctx.fillRect(0, 0, 256, 256);
+
+      ctx.strokeStyle = "rgba(60, 62, 24, 0.35)";
+      ctx.lineWidth = 1;
+      for (let y = 0; y < 256; y += 3) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(256, y);
+        ctx.stroke();
+      }
+      // 榻榻米深色滾邊
+      ctx.strokeStyle = "#26281c";
+      ctx.lineWidth = 10;
+      ctx.strokeRect(5, 5, 246, 246);
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(3, 3);
+      return tex;
+    }
+
+    function createCalendarTexture() {
+      const c = document.createElement("canvas");
+      c.width = 160;
+      c.height = 210;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#efe5cf";
+      ctx.fillRect(0, 0, 160, 210);
+      ctx.fillStyle = "#c9bca4";
+      ctx.fillRect(0, 0, 160, 38);
+      ctx.fillStyle = "#4b3e31";
+      ctx.font = "bold 22px sans-serif";
+      ctx.fillText("1K 月曆", 14, 27);
+
+      ctx.fillStyle = "#5c4d3f";
+      ctx.font = "14px monospace";
+      let num = 1;
+      for (let r = 0; r < 5; r++) {
+        for (let col = 0; col < 7; col++) {
+          if (num <= 30) {
+            ctx.fillStyle = col === 0 ? "#b83b32" : "#443a31";
+            ctx.fillText(String(num).padStart(2, " "), 10 + col * 21, 66 + r * 28);
+            num++;
+          }
+        }
+      }
+      return new THREE.CanvasTexture(c);
+    }
+
+    function init3DRoom() {
+      const canvas = document.getElementById("room-canvas");
+      const wrap = canvas.parentElement;
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x1b140e);
+
+      camera = new THREE.PerspectiveCamera(44, wrap.clientWidth / wrap.clientHeight, 0.1, 50);
+      camera.position.set(0, 2.35, 4.95);
+      camera.lookAt(0, 0.95, 0);
+
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+      // 燈光
+      ambientLight = new THREE.AmbientLight(0xffe2b8, 0.45);
+      scene.add(ambientLight);
+
+      ceilingLight = new THREE.PointLight(0xffcf88, 1.35, 14);
+      ceilingLight.position.set(0, 3.05, 0.2);
+      ceilingLight.castShadow = true;
+      scene.add(ceilingLight);
+
+      windowLight = new THREE.PointLight(0x4c6fa8, 0.5, 8);
+      windowLight.position.set(-2.3, 1.8, 0.2);
+      scene.add(windowLight);
+
+      // 材質
+      const wallMat = new THREE.MeshStandardMaterial({ color: 0x9b865c, roughness: 0.92 });
+      const woodMat = new THREE.MeshStandardMaterial({ color: 0x3b2618, roughness: 0.8 });
+      const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x26170e, roughness: 0.85 });
+
+      // 榻榻米地板
+      const floor = new THREE.Mesh(
+        new THREE.PlaneGeometry(6.4, 5.8),
+        new THREE.MeshStandardMaterial({ map: createTatamiTexture(), roughness: 0.9 })
+      );
+      floor.rotation.x = -Math.PI / 2;
+      floor.receiveShadow = true;
+      scene.add(floor);
+
+      // 牆面（後牆、左牆、右牆）
+      const backWall = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 4.0), wallMat);
+      backWall.position.set(0, 2.0, -2.0);
+      backWall.receiveShadow = true;
+      scene.add(backWall);
+
+      const leftWall = new THREE.Mesh(new THREE.PlaneGeometry(5.8, 4.0), wallMat);
+      leftWall.position.set(-2.8, 2.0, 0.9);
+      leftWall.rotation.y = Math.PI / 2;
+      scene.add(leftWall);
+
+      const rightWall = new THREE.Mesh(new THREE.PlaneGeometry(5.8, 4.0), wallMat);
+      rightWall.position.set(2.8, 2.0, 0.9);
+      rightWall.rotation.y = -Math.PI / 2;
+      scene.add(rightWall);
+
+      // 木柱與踢腳板
+      const pillarPositions = [-2.75, -1.75, 0.85, 2.75];
+      pillarPositions.forEach((px) => {
+        const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.14, 4.0, 0.14), darkWoodMat);
+        pillar.position.set(px, 2.0, -1.96);
+        scene.add(pillar);
+      });
+
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.14, 0.16), darkWoodMat);
+      beam.position.set(0, 3.18, -1.94);
+      scene.add(beam);
+
+      // 左側窗戶與天空板
+      skyMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.5, 1.8),
+        new THREE.MeshBasicMaterial({ color: 0x162238 })
+      );
+      skyMesh.position.set(-2.78, 2.05, -0.3);
+      skyMesh.rotation.y = Math.PI / 2;
+      scene.add(skyMesh);
+
+      const winFrame = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.9, 1.65), darkWoodMat);
+      winFrame.position.set(-2.82, 2.05, -0.3);
+      scene.add(winFrame);
+
+      // 右側日式拉門（襖門）
+      const fusumaMat = new THREE.MeshStandardMaterial({ color: 0xd9cfb6, roughness: 0.9 });
+      [-0.45, 0.45].forEach((offset) => {
+        const door = new THREE.Mesh(new THREE.BoxGeometry(0.86, 2.65, 0.06), fusumaMat);
+        door.position.set(1.8 + offset, 1.33, -1.94);
+        scene.add(door);
+
+        const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 16), darkWoodMat);
+        handle.rotation.x = Math.PI / 2;
+        handle.position.set(1.8 + offset + (offset < 0 ? 0.28 : -0.28), 1.25, -1.9);
+        scene.add(handle);
+      });
+
+      // 牆壁月曆與插座
+      const cal = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.55, 0.72),
+        new THREE.MeshStandardMaterial({ map: createCalendarTexture(), roughness: 0.85 })
+      );
+      cal.position.set(0.55, 1.85, -1.98);
+      scene.add(cal);
+
+      const outlet = new THREE.Mesh(
+        new THREE.BoxGeometry(0.16, 0.22, 0.03),
+        new THREE.MeshStandardMaterial({ color: 0xe6decb })
+      );
+      outlet.position.set(-0.62, 0.95, -1.98);
+      scene.add(outlet);
+
+      // 左後方紙箱
+      const box = new THREE.Mesh(
+        new THREE.BoxGeometry(0.85, 0.65, 0.65),
+        new THREE.MeshStandardMaterial({ color: 0x8c5f32, roughness: 0.92 })
+      );
+      box.position.set(-1.55, 0.33, -1.35);
+      box.rotation.y = 0.14;
+      box.castShadow = true;
+      box.receiveShadow = true;
+      scene.add(box);
+
+      // 天花板拉繩電燈
+      const cord = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.012, 0.012, 1.15, 8),
+        new THREE.MeshBasicMaterial({ color: 0xfff0d4 })
+      );
+      cord.position.set(0, 2.85, -0.35);
+      scene.add(cord);
+
+      bulbMesh = new THREE.Mesh(
+        new THREE.ConeGeometry(0.04, 0.1, 8),
+        new THREE.MeshBasicMaterial({ color: 0xfff6dc })
+      );
+      bulbMesh.position.set(0, 2.25, -0.35);
+      scene.add(bulbMesh);
+
+      // 坐墊
+      cushionMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(0.95, 0.1, 0.85),
+        new THREE.MeshStandardMaterial({ color: 0x7c746a, roughness: 0.95 })
+      );
+      cushionMesh.position.set(0, 0.05, -0.65);
+      cushionMesh.receiveShadow = true;
+      scene.add(cushionMesh);
+
+      // 矮圓木桌（ちゃぶ台）
+      const tableGroup = new THREE.Group();
+      const tabletop = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.82, 0.82, 0.07, 32),
+        new THREE.MeshStandardMaterial({ color: 0x5c341d, roughness: 0.45 })
+      );
+      tabletop.position.y = 0.46;
+      tabletop.castShadow = true;
+      tabletop.receiveShadow = true;
+      tableGroup.add(tabletop);
+
+      [[-0.45, -0.45], [0.45, -0.45], [-0.45, 0.45], [0.45, 0.45]].forEach(([lx, lz]) => {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.035, 0.45, 10), woodMat);
+        leg.position.set(lx, 0.22, lz);
+        leg.castShadow = true;
+        tableGroup.add(leg);
+      });
+      tableGroup.position.set(-0.08, 0, 0.42);
+      scene.add(tableGroup);
+
+      // 桌上食物容器
+      foodGroup = new THREE.Group();
+      foodGroup.position.set(-0.08, 0.50, 0.42);
+      scene.add(foodGroup);
+
+      // 右前景折疊棉被與枕頭
+      const futon = new THREE.Mesh(
+        new THREE.BoxGeometry(1.6, 0.36, 1.35),
+        new THREE.MeshStandardMaterial({ color: 0x3b4859, roughness: 0.95 })
+      );
+      futon.position.set(1.45, 0.18, 1.55);
+      futon.rotation.y = -0.15;
+      scene.add(futon);
+
+      const pillow = new THREE.Mesh(
+        new THREE.BoxGeometry(0.85, 0.18, 0.52),
+        new THREE.MeshStandardMaterial({ color: 0xe4ddd0, roughness: 0.9 })
+      );
+      pillow.position.set(1.28, 0.42, 1.32);
+      pillow.rotation.y = -0.15;
+      scene.add(pillow);
+
+      // 主角（穿紅底白條紋運動服的年輕人）
+      characterGroup = new THREE.Group();
+      const redMat = new THREE.MeshStandardMaterial({ color: 0xb5191d, roughness: 0.72 });
+      const stripeMat = new THREE.MeshStandardMaterial({ color: 0xf4f0e8, roughness: 0.6 });
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xe6ad84, roughness: 0.7 });
+      const hairMat = new THREE.MeshStandardMaterial({ color: 0x1a1513, roughness: 0.85 });
+
+      // 盤腿下身
+      const legs = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.54, 0.22, 16), redMat);
+      legs.position.set(0, 0.19, 0.05);
+      legs.castShadow = true;
+      characterGroup.add(legs);
+
+      // 身體
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.66, 0.32), redMat);
+      torso.position.set(0, 0.62, -0.02);
+      torso.castShadow = true;
+      characterGroup.add(torso);
+
+      // 拉鍊白線
+      const zip = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.62, 0.33), stripeMat);
+      zip.position.set(0, 0.62, -0.02);
+      characterGroup.add(zip);
+
+      // 雙手與白條紋
+      [-0.36, 0.36].forEach((ax) => {
+        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.08, 0.56, 12), redMat);
+        arm.position.set(ax, 0.56, 0.08);
+        arm.rotation.z = ax < 0 ? 0.25 : -0.25;
+        arm.rotation.x = -0.45;
+        arm.castShadow = true;
+        characterGroup.add(arm);
+
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.5, 0.04), stripeMat);
+        stripe.position.set(ax + (ax < 0 ? -0.06 : 0.06), 0.58, 0.08);
+        stripe.rotation.z = ax < 0 ? 0.25 : -0.25;
+        stripe.rotation.x = -0.45;
+        characterGroup.add(stripe);
+      });
+
+      // 頭部與頭髮
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 18, 18), skinMat);
+      head.position.set(0, 1.13, 0.02);
+      head.castShadow = true;
+      characterGroup.add(head);
+
+      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.225, 16, 16, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat);
+      hair.position.set(0, 1.16, 0.01);
+      characterGroup.add(hair);
+
+      // 瀏海造型
+      for (let i = -2; i <= 2; i++) {
+        const spike = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.14, 6), hairMat);
+        spike.position.set(i * 0.065, 1.15, 0.18);
+        spike.rotation.x = 2.6;
+        characterGroup.add(spike);
+      }
+
+      characterGroup.position.set(0, 0.04, -0.62);
+      scene.add(characterGroup);
+
+      // 解鎖家具 1：電風扇
+      fanProp = new THREE.Group();
+      const fanBase = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.05, 16), new THREE.MeshStandardMaterial({ color: 0xdddddd }));
+      const fanPole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.65, 10), new THREE.MeshStandardMaterial({ color: 0xcccccc }));
+      fanPole.position.y = 0.34;
+      const fanCage = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.015, 8, 24), new THREE.MeshStandardMaterial({ color: 0xaaaaaa }));
+      fanCage.position.set(0, 0.72, 0.03);
+      fanBlades = new THREE.Group();
+      fanBlades.position.set(0, 0.72, 0.03);
+      for (let i = 0; i < 3; i++) {
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.18, 0.015), new THREE.MeshStandardMaterial({ color: 0x56a3c7 }));
+        blade.position.y = 0.09;
+        const holder = new THREE.Group();
+        holder.rotation.z = (i * Math.PI * 2) / 3;
+        holder.add(blade);
+        fanBlades.add(holder);
+      }
+      fanProp.add(fanBase, fanPole, fanCage, fanBlades);
+      fanProp.position.set(-1.35, 0.03, 0.25);
+      fanProp.rotation.y = 0.75;
+      fanProp.visible = false;
+      scene.add(fanProp);
+
+      // 解鎖家具 2：復古小電視
+      tvProp = new THREE.Group();
+      const tvBody = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.48, 0.42), new THREE.MeshStandardMaterial({ color: 0x2f2b29 }));
+      tvBody.position.y = 0.24;
+      const tvScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.34), new THREE.MeshBasicMaterial({ color: 0x62b4d9 }));
+      tvScreen.position.set(-0.03, 0.25, 0.215);
+      tvProp.add(tvBody, tvScreen);
+      tvProp.position.set(1.42, 0.0, -1.15);
+      tvProp.rotation.y = -0.55;
+      tvProp.visible = false;
+      scene.add(tvProp);
+
+      updateRoomVisuals();
+
+      window.addEventListener("resize", () => {
+        if (!wrap.clientWidth || !wrap.clientHeight) return;
+        camera.aspect = wrap.clientWidth / wrap.clientHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+      });
+
+      const clock = new THREE.Clock();
+      function animate() {
+        requestAnimationFrame(animate);
+        const dt = clock.getDelta();
+        const t = clock.getElapsedTime();
+
+        // 角色呼吸與動作動畫
+        if (charAnim.timer > 0) {
+          charAnim.timer -= dt;
+          if (charAnim.mode === "eat") {
+            characterGroup.position.y = 0.04 + Math.abs(Math.sin(t * 10)) * 0.04;
+            characterGroup.rotation.x = 0.14 + Math.sin(t * 10) * 0.06;
+          } else if (charAnim.mode === "rest") {
+            characterGroup.rotation.x = -0.18;
+            characterGroup.position.y = 0.02;
+          } else if (charAnim.mode === "work") {
+            characterGroup.position.x = Math.sin(t * 16) * 0.06;
+          }
+          if (charAnim.timer <= 0) {
+            charAnim.mode = "idle";
+            characterGroup.rotation.set(0, 0, 0);
+            characterGroup.position.x = 0;
+          }
+        } else {
+          characterGroup.position.y = 0.04 + Math.sin(t * 2.2) * 0.015;
+          characterGroup.rotation.y = Math.sin(t * 0.9) * 0.04;
+        }
+
+        if (fanProp.visible && fanBlades) {
+          fanBlades.rotation.z -= dt * 11;
+        }
+
+        renderer.render(scene, camera);
+      }
+      animate();
+    }
+
+    function showFoodOnTable(foodType) {
+      while (foodGroup.children.length > 0) {
+        foodGroup.remove(foodGroup.children[0]);
+      }
+
+      if (foodType === "water") {
+        const cup = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.08, 0.065, 0.18, 16),
+          new THREE.MeshStandardMaterial({ color: 0x8bd3e6, transparent: true, opacity: 0.85 })
+        );
+        cup.position.y = 0.09;
+        foodGroup.add(cup);
+      } else if (foodType === "cup") {
+        const cup = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.11, 0.08, 0.2, 16),
+          new THREE.MeshStandardMaterial({ color: 0xf4eee4 })
+        );
+        cup.position.y = 0.1;
+        const stripe = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.112, 0.098, 0.05, 16),
+          new THREE.MeshStandardMaterial({ color: 0xd13328 })
+        );
+        stripe.position.y = 0.14;
+        foodGroup.add(cup, stripe);
+      } else if (foodType === "bento") {
+        const box = new THREE.Mesh(
+          new THREE.BoxGeometry(0.38, 0.07, 0.26),
+          new THREE.MeshStandardMaterial({ color: 0x22201e })
+        );
+        box.position.y = 0.035;
+        const rice = new THREE.Mesh(
+          new THREE.BoxGeometry(0.16, 0.05, 0.21),
+          new THREE.MeshStandardMaterial({ color: 0xf7f5f0 })
+        );
+        rice.position.set(-0.08, 0.06, 0);
+        const side = new THREE.Mesh(
+          new THREE.BoxGeometry(0.15, 0.05, 0.21),
+          new THREE.MeshStandardMaterial({ color: 0xc26e27 })
+        );
+        side.position.set(0.09, 0.06, 0);
+        foodGroup.add(box, rice, side);
+      } else if (foodType === "sushi" || foodType === "meat") {
+        const plate = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.28, 0.25, 0.04, 20),
+          new THREE.MeshStandardMaterial({ color: foodType === "meat" ? 0x2b2421 : 0x2a4d69 })
+        );
+        plate.position.y = 0.02;
+        foodGroup.add(plate);
+        for (let i = 0; i < 4; i++) {
+          const piece = new THREE.Mesh(
+            new THREE.BoxGeometry(0.11, 0.05, 0.07),
+            new THREE.MeshStandardMaterial({ color: foodType === "meat" ? 0xa33224 : (i % 2 ? 0xf27949 : 0xf7f2e8) })
+          );
+          piece.position.set(-0.12 + (i % 2) * 0.2, 0.06, -0.07 + Math.floor(i / 2) * 0.14);
+          foodGroup.add(piece);
+        }
+      } else {
+        const bowl = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.18, 0.11, 0.11, 20),
+          new THREE.MeshStandardMaterial({ color: foodType === "donburi" ? 0x382821 : 0xeae4d8 })
+        );
+        bowl.position.y = 0.055;
+        const topping = new THREE.Mesh(
+          new THREE.SphereGeometry(0.15, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5),
+          new THREE.MeshStandardMaterial({ color: foodType === "donburi" ? 0xd99b38 : 0xd8d39a })
+        );
+        topping.position.y = 0.08;
+        foodGroup.add(bowl, topping);
+      }
+    }
+
+    function updateRoomVisuals() {
+      if (!skyMesh) return;
+      const hour = Math.floor(state.minutes / 60);
+
+      if (hour >= 6 && hour < 16) {
+        // 白天
+        skyMesh.material.color.setHex(0x8bc2e8);
+        windowLight.color.setHex(0xfff5e0);
+        windowLight.intensity = 0.9;
+        ceilingLight.intensity = 0.75;
+        ambientLight.intensity = 0.65;
+      } else if (hour >= 16 && hour < 19) {
+        // 黃昏傍晚
+        skyMesh.material.color.setHex(0xc96b3b);
+        windowLight.color.setHex(0xff9b54);
+        windowLight.intensity = 0.65;
+        ceilingLight.intensity = 1.25;
+        ambientLight.intensity = 0.48;
+      } else {
+        // 夜晚（截圖主視覺）
+        skyMesh.material.color.setHex(0x132036);
+        windowLight.color.setHex(0x3a5f96);
+        windowLight.intensity = 0.4;
+        ceilingLight.intensity = 1.45;
+        ambientLight.intensity = 0.38;
+      }
+
+      if (fanProp) fanProp.visible = state.items.fan;
+      if (tvProp) tvProp.visible = state.items.tv;
+      if (cushionMesh) {
+        cushionMesh.material.color.setHex(state.items.cushion ? 0x993d2e : 0x7c746a);
+      }
+    }
+
+    // ============================
+    // 5. 核心邏輯與時間推進
+    // ============================
+    function formatNum(n) {
+      return Math.floor(n).toLocaleString("zh-TW");
+    }
+
+    function formatClock(totalMins) {
+      const h = Math.floor(totalMins / 60) % 24;
+      const m = totalMins % 60;
+      return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+    }
+
+    function showToast(msg) {
+      const layer = document.getElementById("toast-layer");
+      const el = document.createElement("div");
+      el.className = "toast-item";
+      el.textContent = msg;
+      layer.appendChild(el);
+      setTimeout(() => el.remove(), 1850);
+    }
+
+    function advanceTime(mins) {
+      state.minutes += mins;
+      while (state.minutes >= 24 * 60) {
+        state.minutes -= 24 * 60;
+        state.day += 1;
+      }
+      checkRentDeadline();
+      updateRoomVisuals();
+    }
+
+    function sleepToNextMorning() {
+      state.day += 1;
+      state.minutes = 8 * 60; // 08:00
+      checkRentDeadline();
+      updateRoomVisuals();
+    }
+
+    function checkRentDeadline() {
+      if (state.day >= state.rentDueDay && !state.gameOver) {
+        if (state.money >= state.rentAmount) {
+          state.money -= state.rentAmount;
+          state.stats.totalSpent += state.rentAmount;
+          state.stats.rentPaidCount += 1;
+          const paid = state.rentAmount;
+
+          state.cycle += 1;
+          state.rentDueDay = state.day + 5;
+          state.rentAmount = 28000 + (state.cycle - 1) * 4000;
+
+          sfx.fanfare();
+          saveState();
+          renderUI();
+
+          openModal(
+            "🏠 順利交租！",
+            `你成功繳清了第 ${state.cycle - 1} 期房租 <b>${formatNum(paid)} 日元</b>！<br><br>` +
+            `房東點點頭離開了，下一次交租在 <b>5 天後</b>，新房租為 <b>${formatNum(state.rentAmount)} 日元</b>。繼續撐下去吧！`,
+            [{ text: "繼續生存", cls: "modal-btn", onClick: closeModal }]
+          );
+        } else {
+          state.gameOver = true;
+          sfx.error();
+          saveState();
+          renderUI();
+
+          openModal(
+            "📦 交不出房租，被趕出去了",
+            `期限到了，你手上只有 <b>${formatNum(state.money)} 日元</b>，還差 <b>${formatNum(state.rentAmount - state.money)} 日元</b>。<br><br>` +
+            `<div class="stat-row"><span>存活天數</span><span>${state.day} 天</span></div>` +
+            `<div class="stat-row"><span>成功交租次數</span><span>${state.stats.rentPaidCount} 次</span></div>` +
+            `<div class="stat-row"><span>累計打工收入</span><span>${formatNum(state.stats.totalEarned)} 日元</span></div>`,
+            [{
+              text: "重新搬進 1K 套房",
+              cls: "modal-btn danger",
+              onClick: () => {
+                resetGame();
+                closeModal();
+              }
+            }]
+          );
+        }
+      }
+    }
+
+    // ============================
+    // 6. 執行玩家行動
+    // ============================
+    function handleAction(tab, item) {
+      if (state.gameOver) return;
+
+      if (tab === "eat") {
+        if (state.money < item.cost) {
+          sfx.error();
+          showToast("錢包餘額不足！");
+          return;
+        }
+        state.money -= item.cost;
+        state.stats.totalSpent += item.cost;
+        state.stats.mealsEaten += 1;
+
+        const mult = state.items.cushion ? 1.15 : 1.0;
+        const gain = Math.round(item.energy * mult);
+        state.energy = Math.min(state.maxEnergy, state.energy + gain);
+
+        let msg = `吃了 ${item.name}｜精力 +${gain}`;
+        if (item.workBuff && item.workBuff > state.workBonusRate) {
+          state.workBonusRate = item.workBuff;
+          msg += `｜下次打工 +${Math.round(item.workBuff * 100)}%`;
+        }
+
+        sfx.eat();
+        showFoodOnTable(item.foodType);
+        charAnim = { mode: "eat", timer: 1.4 };
+        showToast(msg);
+        advanceTime(item.mins);
+      }
+
+      else if (tab === "work") {
+        const energyCost = Math.max(5, Math.round(item.energyCost * (state.items.fan ? 0.88 : 1)));
+        if (state.energy < energyCost) {
+          sfx.error();
+          showToast("精力不足，先吃飯或休息一下吧！");
+          return;
+        }
+
+        state.energy -= energyCost;
+        state.stats.jobsDone += 1;
+
+        let pay = Math.round(item.pay * (1 + state.workBonusRate));
+        let extraMsg = "";
+
+        // 隨機打工事件
+        const roll = Math.random() + (state.luckBuff ? 0.22 : 0);
+        if (roll > 0.82) {
+          const tip = Math.round(item.pay * 0.22);
+          pay += tip;
+          extraMsg = `（店長多給小費 +${formatNum(tip)}！）`;
+        } else if (roll < 0.14) {
+          state.energy = Math.min(state.maxEnergy, state.energy + 12);
+          extraMsg = "（拿到報廢便當，精力 +12！）";
+        }
+
+        state.money += pay;
+        state.stats.totalEarned += pay;
+        state.workBonusRate = 0;
+        state.luckBuff = false;
+
+        sfx.coin();
+        charAnim = { mode: "work", timer: 1.2 };
+        showToast(`${item.name}完成｜+${formatNum(pay)} 日元 ${extraMsg}`);
+        advanceTime(item.mins);
+      }
+
+      else if (tab === "rest") {
+        const mult = state.items.tv ? 1.2 : 1.0;
+        const gain = Math.round(item.energy * mult);
+        state.energy = Math.min(state.maxEnergy, state.energy + gain);
+
+        sfx.rest();
+        charAnim = { mode: "rest", timer: 1.4 };
+        showToast(`${item.name}｜精力 +${gain}`);
+
+        if (item.sleepToMorning) {
+          sleepToNextMorning();
+        } else {
+          advanceTime(item.mins);
+        }
+      }
+
+      else if (tab === "out") {
+        if (item.type === "item" && state.items[item.itemKey]) return;
+        if (state.money < item.cost) {
+          sfx.error();
+          showToast("錢包餘額不足！");
+          return;
+        }
+
+        state.money -= item.cost;
+        state.stats.totalSpent += item.cost;
+
+        if (item.type === "gamble") {
+          const r = Math.random();
+          let prize = 0;
+          if (r > 0.94) prize = 10000;
+          else if (r > 0.78) prize = 2000;
+          else if (r > 0.50) prize = 600;
+
+          if (prize > 0) {
+            state.money += prize;
+            state.stats.totalEarned += prize;
+            sfx.coin();
+            showToast(`刮刮樂中了 ${formatNum(prize)} 日元！`);
+          } else {
+            sfx.error();
+            showToast("銘謝惠顧… 500 日元飛走了");
+          }
+        } else if (item.type === "shrine") {
+          state.luckBuff = true;
+          sfx.fanfare();
+          showToast("抽到大吉！下次打工更容易觸發好運事件");
+        } else if (item.type === "item") {
+          state.items[item.itemKey] = true;
+          sfx.fanfare();
+          showToast(`買了 ${item.name}！已擺進你的 1K 房間`);
+        } else if (item.type === "walk") {
+          const found = Math.random() > 0.45 ? (Math.floor(Math.random() * 4) + 1) * 100 : 0;
+          state.energy = Math.min(state.maxEnergy, state.energy + 6);
+          if (found > 0) {
+            state.money += found;
+            state.stats.totalEarned += found;
+            sfx.coin();
+            showToast(`河堤散步撿到 ${found} 日元！精力 +6`);
+          } else {
+            sfx.rest();
+            showToast("吹了晚風心情好多了｜精力 +6");
+          }
+        }
+
+        advanceTime(item.mins);
+      }
+
+      saveState();
+      renderUI();
+    }
+
+    // ============================
+    // 7. 介面渲染與彈窗
+    // ============================
+    function renderUI() {
+      document.getElementById("top-time").textContent = `第${state.day}天 ${formatClock(state.minutes)}`;
+      document.getElementById("top-money-num").textContent = formatNum(state.money);
+      document.getElementById("card-money").textContent = `${formatNum(state.money)}日元`;
+
+      const daysLeft = Math.max(0, state.rentDueDay - state.day);
+      document.getElementById("card-days").textContent = `還有${daysLeft}天`;
+
+      const diff = state.rentAmount - state.money;
+      const diffEl = document.getElementById("card-rent-diff");
+      if (diff <= 0) {
+        diffEl.textContent = "房租已湊齊！";
+        diffEl.classList.add("done");
+      } else {
+        diffEl.textContent = `還差${formatNum(diff)}日元`;
+        diffEl.classList.remove("done");
+      }
+
+      const pct = Math.max(0, Math.min(100, (state.energy / state.maxEnergy) * 100));
+      const bar = document.getElementById("energy-bar");
+      bar.style.width = `${pct}%`;
+      if (pct <= 25) bar.style.background = "linear-gradient(90deg, #d94336, #f06a5d)";
+      else if (pct <= 55) bar.style.background = "linear-gradient(90deg, #e59a28, #f5be4f)";
+      else bar.style.background = "linear-gradient(90deg, #32b65a, #4cd975)";
+
+      document.getElementById("energy-text").textContent = `${state.energy} / ${state.maxEnergy}`;
+      document.getElementById("btn-sound").textContent = state.soundOn ? "🔊" : "🔇";
+
+      // Buff 標籤
+      const badges = [];
+      if (state.workBonusRate > 0) badges.push(`🔥 下次打工 +${Math.round(state.workBonusRate * 100)}%`);
+      if (state.luckBuff) badges.push("⛩️ 神社好運中");
+      if (state.items.fan) badges.push("🌀 電風扇");
+      if (state.items.cushion) badges.push("🪑 厚坐墊");
+      if (state.items.tv) badges.push("📺 小電視");
+      document.getElementById("buff-badges").innerHTML = badges
+        .map((b) => `<span class="buff-badge">${b}</span>`)
+        .join("");
+
+      // 分頁狀態
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.tab === state.activeTab);
+      });
+
+      const currentTabData = ACTIONS[state.activeTab];
+      document.getElementById("section-title-text").textContent = currentTabData.title;
+      document.getElementById("section-hint-text").textContent = currentTabData.hint;
+
+      const grid = document.getElementById("action-grid");
+      grid.innerHTML = "";
+
+      currentTabData.list.forEach((item) => {
+        const btn = document.createElement("button");
+        btn.className = "action-btn";
+
+        let metaText = "";
+        let disabled = state.gameOver;
+
+        if (state.activeTab === "eat") {
+          metaText = `${formatNum(item.cost)}日元`;
+          if (item.teal) btn.classList.add("teal");
+          else if (state.money >= item.cost) btn.classList.add("affordable");
+          if (state.money < item.cost) disabled = true;
+        } else if (state.activeTab === "work") {
+          const effPay = Math.round(item.pay * (1 + state.workBonusRate));
+          const effCost = Math.max(5, Math.round(item.energyCost * (state.items.fan ? 0.88 : 1)));
+          metaText = `+${formatNum(effPay)}日元`;
+          if (state.energy >= effCost) btn.classList.add("affordable");
+          else disabled = true;
+        } else if (state.activeTab === "rest") {
+          metaText = item.sleepToMorning ? "直接到 08:00" : `${item.mins / 60}小時`;
+          if (item.teal) btn.classList.add("teal");
+          else btn.classList.add("affordable");
+        } else if (state.activeTab === "out") {
+          const owned = item.type === "item" && state.items[item.itemKey];
+          metaText = owned ? "已擁有" : `${formatNum(item.cost)}日元`;
+          if (owned) {
+            btn.classList.add("bought");
+            disabled = true;
+          } else if (state.money >= item.cost) {
+            btn.classList.add("affordable");
+          } else {
+            disabled = true;
+          }
+        }
+
+        btn.disabled = disabled;
+        btn.innerHTML = `
+          <span class="btn-name">${item.name}</span>
+          <span class="btn-meta">${metaText}</span>
+          <span class="btn-effect">${item.desc}</span>
+        `;
+        btn.addEventListener("click", () => handleAction(state.activeTab, item));
+        grid.appendChild(btn);
+      });
+
+      updateRoomVisuals();
+    }
+
+    function openModal(title, htmlBody, buttons) {
+      document.getElementById("modal-title").textContent = title;
+      document.getElementById("modal-body").innerHTML = htmlBody;
+      const actions = document.getElementById("modal-actions");
+      actions.innerHTML = "";
+      buttons.forEach((b) => {
+        const btn = document.createElement("button");
+        btn.className = b.cls || "modal-btn";
+        btn.textContent = b.text;
+        btn.addEventListener("click", b.onClick);
+        actions.appendChild(btn);
+      });
+      document.getElementById("modal-backdrop").classList.add("open");
+    }
+
+    function closeModal() {
+      document.getElementById("modal-backdrop").classList.remove("open");
+    }
+
+    function resetGame() {
+      state = DEFAULT_STATE();
+      if (foodGroup) {
+        while (foodGroup.children.length > 0) foodGroup.remove(foodGroup.children[0]);
+      }
+      saveState();
+      renderUI();
+      showToast("已開始新的 1K 交租挑戰！");
+    }
+
+    // ============================
+    // 8. 事件綁定與啟動
+    // ============================
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        sfx.click();
+        state.activeTab = btn.dataset.tab;
+        saveState();
+        renderUI();
+      });
+    });
+
+    document.getElementById("btn-sound").addEventListener("click", () => {
+      state.soundOn = !state.soundOn;
+      if (state.soundOn) sfx.click();
+      saveState();
+      renderUI();
+    });
+
+    document.getElementById("btn-help").addEventListener("click", () => {
+      sfx.click();
+      openModal(
+        "📖 1K 交租生存指南",
+        "1. 你住在一間東京 1K 榻榻米小套房，每 <b>5 天</b>必須繳交一次房租（第 1 期為 28,000 日元）。<br>" +
+        "2. <b>打工</b>賺錢會消耗精力；透過<b>吃飯</b>與<b>休息</b>恢復精力。<br>" +
+        "3. 吃高檔料理（迴轉壽司、烤肉）能讓下次打工收入大幅提升。<br>" +
+        "4. 到<b>外出</b>購買二手家具後，會直接擺進 3D 房間並提供永久增益！",
+        [{ text: "知道了", cls: "modal-btn", onClick: closeModal }]
+      );
+    });
+
+    document.getElementById("btn-menu").addEventListener("click", () => {
+      sfx.click();
+      openModal(
+        "⚙️ 遊戲選單與紀錄",
+        `<div class="stat-row"><span>目前進度</span><span>第 ${state.day} 天（第 ${state.cycle} 期）</span></div>` +
+        `<div class="stat-row"><span>成功交租次數</span><span>${state.stats.rentPaidCount} 次</span></div>` +
+        `<div class="stat-row"><span>累計收入</span><span>${formatNum(state.stats.totalEarned)} 日元</span></div>` +
+        `<div class="stat-row"><span>累計支出</span><span>${formatNum(state.stats.totalSpent)} 日元</span></div>` +
+        `<div class="stat-row"><span>打工／用餐次數</span><span>${state.stats.jobsDone} / ${state.stats.mealsEaten}</span></div>`,
+        [
+          { text: "繼續遊戲", cls: "modal-btn secondary", onClick: closeModal },
+          {
+            text: "重新開始",
+            cls: "modal-btn danger",
+            onClick: () => {
+              resetGame();
+              closeModal();
+            }
+          }
+        ]
+      );
+    });
+
+    document.getElementById("modal-backdrop").addEventListener("click", (e) => {
+      if (e.target.id === "modal-backdrop" && !state.gameOver) closeModal();
+    });
+
+    // 啟動遊戲
+    init3DRoom();
+    renderUI();
+  </script>
+</body>
+</html>
+<script>
+// 刮刮樂與過場動畫
+(() => {
+  const shell = document.querySelector(".game-shell");
+  const css = document.createElement("style");
+  css.textContent = `
+  .fx{position:absolute;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:rgba(14,10,8,.94);color:#fff6e8;font-weight:800;animation:fxIn .25s}
+  .fx-icon{font-size:72px;animation:fxBob .5s ease-in-out infinite alternate}
+  .fx-bar{width:160px;height:6px;background:#4a3b31;overflow:hidden;border-radius:9px}
+  .fx-bar i{display:block;height:100%;background:#f3a142;animation:fxBar linear forwards}
+  .fx-night{background:#0b1430}
+  .fx-ticket{position:relative;width:260px;height:150px;border-radius:12px;background:#fff1c9;color:#8a2a1c;display:flex;align-items:center;justify-content:center;font-size:26px;border:4px dashed #df8525}
+  .fx-ticket canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;border-radius:8px}
+  .fx button{padding:10px 24px;border:0;border-radius:10px;background:#1c7682;color:#fff;font-size:15px;font-weight:800}
+  @keyframes fxIn{from{opacity:0}}
+  @keyframes fxBob{to{transform:translateY(-14px) rotate(8deg)}}
+  @keyframes fxBar{from{width:0}to{width:100%}}
+  @media (prefers-reduced-motion:reduce){.fx,.fx-icon{animation:none}}`;
+  document.head.appendChild(css);
+
+  function overlay(html, cls = "") {
+    document.activeElement?.blur();
+    const el = document.createElement("div");
+    el.className = "fx " + cls;
+    el.innerHTML = html;
+    shell.appendChild(el);
+    return el;
+  }
+
+  function scene(icon, text, ms = 1400, cls = "") {
+    const el = overlay(`<div class="fx-icon">${icon}</div><div>${text}</div>
+      <div class="fx-bar"><i style="animation-duration:${ms}ms"></i></div>`, cls);
+    const timer = setTimeout(() => el.remove(), ms);
+    el.onclick = () => { clearTimeout(timer); el.remove(); }; // 點一下跳過
+  }
+
+  function scratch(prize) {
+    const el = overlay(`<div>用手指或滑鼠刮開</div>
+      <div class="fx-ticket"><span>${prize ? "中獎 " + formatNum(prize) + " 日元" : "銘謝惠顧"}</span>
+      <canvas width="260" height="150"></canvas></div><button>直接刮開</button>`);
+    const cv = el.querySelector("canvas"), btn = el.querySelector("button");
+    const ctx = cv.getContext("2d", { willReadFrequently: true });
+    ctx.fillStyle = "#a9a49c";
+    ctx.fillRect(0, 0, 260, 150);
+    ctx.fillStyle = "#5b554d";
+    ctx.font = "bold 24px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("刮刮樂", 130, 84);
+    ctx.globalCompositeOperation = "destination-out";
+
+    let down = false, done = false;
+    function reveal() {
+      if (done) return;
+      done = true;
+      cv.remove();
+      (prize ? sfx.coin : sfx.error)();
+      btn.textContent = "收下結果";
+      btn.onclick = () => el.remove();
+    }
+    function rub(e) {
+      if (!down || done) return;
+      const r = cv.getBoundingClientRect();
+      ctx.beginPath();
+      ctx.arc((e.clientX - r.left) * 260 / r.width, (e.clientY - r.top) * 150 / r.height, 18, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    cv.onpointerdown = (e) => { down = true; cv.setPointerCapture(e.pointerId); rub(e); };
+    cv.onpointermove = rub;
+    cv.onpointerup = cv.onpointercancel = () => {
+      down = false;
+      if (done) return;
+      const data = ctx.getImageData(0, 0, 260, 150).data;
+      let clear = 0;
+      for (let i = 3; i < data.length; i += 4) if (data[i] === 0) clear++;
+      if (clear > 260 * 150 * 0.45) reveal();
+    };
+    btn.onclick = reveal;
+  }
+
+  const SCENES = {
+    eat: ["🍚", "開動了"],
+    work: ["💼", "打工中"],
+    rest: ["🛌", "休息中"],
+    shrine: ["⛩️", "參拜中"],
+    walk: ["🚶", "在河堤散步"],
+    item: ["📦", "搬家具回家"]
+  };
+
+  const original = window.handleAction;
+  window.handleAction = function (tab, item) {
+    const time = () => state.day * 1440 + state.minutes;
+    const before = time(), earned = state.stats.totalEarned;
+    const isScratch = item.type === "gamble";
+    const soundOn = state.soundOn;
+    if (isScratch) state.soundOn = false; // 避免音效提前洩露結果
+    original(tab, item);
+    if (isScratch) {
+      state.soundOn = soundOn;
+      saveState();
+      renderUI();
+    }
+    if (time() === before) return; // 行動沒有成功
+
+    if (isScratch) {
+      document.getElementById("toast-layer").innerHTML = "";
+      scratch(state.stats.totalEarned - earned);
+    } else if (item.sleepToMorning) {
+      scene("🌙", "晚安，一覺到天亮", 2200, "fx-night");
+    } else {
+      scene(...SCENES[tab === "out" ? item.type : tab]);
+    }
+  };
+})();
+</script>
+<script>
+// 隨機事件
+(() => {
+  // 每個選項：[按鈕文字, [[機率, 金額變化, 結果], ...]]
+  const EVENTS = [
+    ["👛 撿到錢包", "路邊有一個鼓鼓的錢包。", [
+      ["送去派出所", [[0.6, 1000, "失主給了你謝禮。"], [0.4, 0, "警察向你道謝，你就回家了。"]]],
+      ["收進口袋", [[0.4, 3000, "沒有人發現。"], [0.6, -5000, "被失主當場抓到，只好賠錢。"]]]
+    ]],
+    ["🍻 同事約喝酒", "下班後同事約你去居酒屋。", [
+      ["一起去", [[0.7, -1500, "各付各的，荷包瘦了。"], [0.3, 2000, "店長也在，塞給你加班津貼。"]]],
+      ["婉拒回家", [[1, 0, "你平安省下一筆。"]]]
+    ]],
+    ["📺 房東敲門", "房東說水管要修，問你要不要自己處理。", [
+      ["自己修", [[0.5, 1500, "修好了！房東給你工錢。"], [0.5, -3000, "水噴得到處都是，賠了修理費。"]]],
+      ["請業者來", [[1, -1000, "付了分攤費用，問題解決。"]]]
+    ]],
+    ["🎰 路邊抽獎", "商店街正在辦抽獎，一次 500 日元。", [
+      ["抽一次", [[0.2, 4500, "中大獎！扣掉本金淨賺。"], [0.8, -500, "拿到一包面紙。"]]],
+      ["路過就好", [[1, 0, "你忍住了。"]]]
+    ]],
+    ["🚲 腳踏車違停", "你的腳踏車被貼了警告單。", [
+      ["乖乖繳費", [[1, -2000, "繳清了。"]]],
+      ["裝作沒看到", [[0.5, 0, "這次沒事。"], [0.5, -5000, "車被拖走，花大錢贖回。"]]]
+    ]],
+    ["☔ 下班遇到大雨", "突然下起大雨，你沒有帶傘。", [
+      ["買便利傘", [[1, -700, "買了把傘，淋雨感冒的風險降低了。"]]],
+      ["等雨小一點", [[0.65, 0, "雨勢很快變小，平安回到家。"], [0.35, -800, "還是淋濕了，只好買藥和熱飲。"]]]
+    ]],
+    ["🪙 自動販賣機找零", "販賣機旁邊掉了幾枚硬幣。", [
+      ["交給附近店員", [[0.7, 300, "失主回來找錢，感謝你並留下謝禮。"], [0.3, 0, "店員答應代為保管，你安心離開。"]]],
+      ["確認沒人後收下", [[0.75, 500, "你把零錢收好，今天多了一點小確幸。"], [0.25, 0, "硬幣是販賣機卡住的退幣，你拿去投回機器了。"]]]
+    ]],
+    ["🍱 打工店長請客", "店長看到你認真工作，問你要不要帶份員工餐回家。", [
+      ["收下員工餐", [[0.8, 0, "省下一餐的錢，店長還提醒你別太累。"], [0.2, 500, "你幫忙整理庫存，店長另外給了小獎金。"]]],
+      ["婉拒並道謝", [[1, 200, "店長欣賞你的禮貌，給了你一點交通補貼。"]]]
+    ]],
+    ["🧾 生活用品特價", "超市正在做生活用品特價，貨架上有你常用的東西。", [
+      ["補充日用品", [[1, -1200, "買齊了衛生紙和清潔用品，接下來幾天更方便。"]]],
+      ["只買必需品", [[0.7, 0, "你仔細比價後決定不亂花錢。"], [0.3, -300, "還是買了些折扣零食。"]]]
+    ]],
+    ["📦 鄰居需要幫忙", "隔壁鄰居搬東西時不小心扭到手，想請你幫忙搬一箱。", [
+      ["出手幫忙", [[0.7, 800, "鄰居送你謝禮，還分享了附近打工資訊。"], [0.3, 0, "鄰居連聲道謝，你活動了一下筋骨。"]]],
+      ["推薦搬家公司", [[1, 0, "你幫忙聯絡好搬家公司，鄰居順利解決問題。"]]]
+    ]]
+  ];
+  const COHAB_EVENTS = [
+    ["🏠 同居帳單寄到了", "信箱裡有一張水電帳單，你們一起確認用量。", [
+      ["節省用電分攤", [[0.7, 0, "你們約好隨手關燈，這期帳單比預期低。"], [0.3, -1200, "天氣太熱開了冷氣，分攤了一點電費。"]]],
+      ["先把帳單繳清", [[1, -1800, "你們一起付清帳單，省下之後的麻煩。"]]]
+    ]],
+    ["🍲 小葵準備了晚餐", "回到家時，小葵已經準備好簡單的晚餐。", [
+      ["一起收拾廚房", [[0.8, 0, "你們分工洗碗整理，家裡很快就收拾好了。"], [0.2, 300, "整理時找到遺忘的零錢。"]]],
+      ["稱讚她的手藝", [[1, 0, "小葵很開心，約好下次換你下廚。"]]]
+    ]],
+    ["🧺 洗衣日", "兩人的衣服堆成一座小山，洗衣機也剛好有空。", [
+      ["一起整理衣物", [[0.75, 0, "你們邊整理邊聊天，家務也變得沒那麼無聊。"], [0.25, -400, "洗衣精用完了，趕緊去補了一瓶。"]]],
+      ["去自助洗衣店", [[1, -700, "衣服很快洗好烘乾，省下不少時間。"]]]
+    ]],
+    ["🪴 把房間布置得更舒服", "小葵提議買一盆小植物，讓房間多一點生活感。", [
+      ["一起挑便宜的盆栽", [[1, -500, "小盆栽放在窗邊，房間看起來更溫馨了。"]]],
+      ["用舊杯子種豆苗", [[0.8, 0, "你們用回收容器種了豆苗，省錢又有趣。"], [0.2, 200, "鄰居送來多的種子，還附了小額謝禮。"]]]
+    ]]
+  ];
+
+  function resolve(outcomes) {
+    let r = Math.random();
+    const [, delta, text] = outcomes.find(([p]) => (r -= p) < 0) || outcomes[outcomes.length - 1];
+    const change = Math.max(delta, -state.money); // 錢包不會變負數
+    state.money += change;
+    if (change > 0) { state.stats.totalEarned += change; sfx.coin(); }
+    else { state.stats.totalSpent -= change; change < 0 ? sfx.error() : sfx.click(); }
+    saveState();
+    renderUI();
+    const money = change ? `${change > 0 ? "+" : "-"}${formatNum(Math.abs(change))} 日元` : "金額不變";
+    openModal("結果", `${text}<br><b>${money}</b>`, [{ text: "知道了", cls: "modal-btn", onClick: closeModal }]);
+  }
+
+  const previous = window.handleAction;
+  window.handleAction = function (tab, item) {
+    const time = () => state.day * 1440 + state.minutes;
+    const before = time();
+    previous(tab, item);
+    const busy = document.getElementById("modal-backdrop").classList.contains("open");
+    const love = state.love || {};
+    const eventChance = Math.min(0.62, 0.30 + Math.max(0, love.points || 0) / 500 + (love.cohabiting ? 0.12 : love.girlfriend ? 0.06 : 0));
+    if (time() === before || state.gameOver || busy || Math.random() > eventChance) return;
+
+    const eventPool = love.cohabiting ? EVENTS.concat(COHAB_EVENTS) : EVENTS;
+    const [title, text, choices] = eventPool[Math.floor(Math.random() * eventPool.length)];
+    openModal(title, text, choices.map(([label, outcomes]) => (
+      { text: label, cls: "modal-btn", onClick: () => resolve(outcomes) }
+    )));
+  };
+})();
+</script>
+<script>
+// 交女友系統
+(() => {
+  const btn = document.createElement("button");
+  btn.className = "icon-btn";
+  btn.textContent = "💕";
+  btn.title = "戀愛";
+  btn.style.cssText = "position:absolute;right:10px;bottom:16px;z-index:13;width:46px;height:46px";
+  document.querySelector(".stage-wrap").appendChild(btn);
+  document.getElementById("modal-actions").style.flexWrap = "wrap";
+
+  const getLove = () => {
+    const savedLove = state.love || {};
+    state.love = Object.assign({ points: 0, girlfriend: false, cohabiting: false, last: state.day, bento: 0 }, savedLove);
+    if (savedLove.girlfriend && !Object.prototype.hasOwnProperty.call(savedLove, "cohabiting")) state.love.cohabiting = true;
+    return state.love;
+  };
+  const clamp = (n) => Math.max(0, Math.min(100, n));
+
+  // 超過 3 天沒互動會扣好感
+  function neglect() {
+    const love = getLove(), gap = state.day - love.last;
+    if (gap <= 3) return;
+    love.points = clamp(love.points - (gap - 3) * 5);
+    love.last = state.day - 3;
+    if (love.girlfriend && love.points < 30) {
+      love.girlfriend = false;
+      love.cohabiting = false;
+      showToast("太久沒聯絡，小葵提了分手…");
+    }
+  }
+
+  const DATE_EVENTS = [
+    {
+      title: "🌧️ 突然下起大雨",
+      text: "你們在路上遇到大雨，小葵看起來有點不知所措。",
+      choices: [
+        { text: "一起躲雨聊天", points: 3, result: "雨聲蓋過了尷尬，你們聊得很投機。" },
+        { text: "買把傘一起走（300）", points: 7, money: -300, result: "你們共撐一把傘，小葵一路都笑得很開心。" }
+      ]
+    },
+    {
+      title: "🎸 街頭音樂表演",
+      text: "街角有位街頭藝人正在演奏，小葵停下腳步聽得入迷。",
+      choices: [
+        { text: "陪她聽完", points: 4, energy: 3, result: "你們跟著旋律哼唱，氣氛變得更好了。" },
+        { text: "投 500 日元", points: 8, money: -500, result: "藝人送上祝福，小葵覺得你很有心。" }
+      ]
+    },
+    {
+      title: "🐈 巷口的小貓",
+      text: "一隻親人的小貓跑來蹭小葵的腳，她蹲下來摸摸牠。",
+      choices: [
+        { text: "陪小貓玩", points: 5, energy: 3, result: "小貓玩得很開心，你們也留下了可愛的回憶。" },
+        { text: "買罐頭餵牠（300）", points: 9, money: -300, result: "小貓吃得津津有味，小葵對你的溫柔很心動。" }
+      ]
+    },
+    {
+      title: "🍰 甜點店今日特價",
+      text: "路過的甜點店正在促銷，小葵忍不住多看了蛋糕幾眼。",
+      choices: [
+        { text: "買一份一起分享（600）", points: 10, money: -600, energy: 5, result: "你們分享了甜點，甜蜜感也一起加倍。" },
+        { text: "下次再來", points: 2, result: "你們約好改天再來，期待感讓心情更好了。" }
+      ]
+    },
+    {
+      title: "📷 拍貼機邀約",
+      text: "商店街新開了一台拍貼機，小葵提議留下今天的紀念。",
+      choices: [
+        { text: "拍一組紀念照（500）", points: 9, money: -500, result: "你們挑了可愛的貼紙裝飾照片，約好下次再拍。" },
+        { text: "用手機合照", points: 4, result: "不用花錢也留下了自然又好看的合照。" }
+      ]
+    },
+    {
+      title: "🎋 神社抽籤",
+      text: "散步時經過一座小神社，小葵想知道今天的運勢。",
+      choices: [
+        { text: "一起抽籤（200）", points: 7, money: -200, result: "抽到吉籤，你們互相打氣，希望願望都能實現。" },
+        { text: "在境內散步", points: 3, energy: 4, result: "安靜地走了一圈，你們的心情都放鬆不少。" }
+      ]
+    },
+    {
+      title: "🚉 差點坐過站",
+      text: "你們聊得太投入，差點錯過下車的車站。",
+      choices: [
+        { text: "趕快下車再走回去", points: 4, energy: -3, result: "雖然多走了一段路，但一路上的聊天很愉快。" },
+        { text: "搭回頭車（300）", points: 6, money: -300, result: "小葵謝謝你從容地處理狀況，兩人順利抵達目的地。" }
+      ]
+    },
+    {
+      title: "🎟️ 商店街小活動",
+      text: "商店街正在舉辦小型遊戲活動，小葵看起來很想試試。",
+      choices: [
+        { text: "一起挑戰", points: 6, energy: -2, result: "你們合作完成小遊戲，拿到一張可愛的紀念卡。" },
+        { text: "買紀念小物（400）", points: 8, money: -400, result: "小葵收到紀念小物很開心，說會好好收藏。" }
+      ]
+    }
+  ];
+  const COHAB_DATE_EVENTS = [
+    {
+      title: "🧹 一起整理房間",
+      text: "同居生活的小雜物越堆越多，小葵提議一起整理。",
+      choices: [
+        { text: "分工整理", points: 6, energy: -2, result: "房間變得整齊舒適，你們也更有默契了。" },
+        { text: "整理時放音樂", points: 8, result: "你們邊聽歌邊收拾，家務也像小小約會。" }
+      ]
+    },
+    {
+      title: "🍳 在家一起下廚",
+      text: "冰箱裡還有一些食材，小葵想試試一起做晚餐。",
+      choices: [
+        { text: "做簡單的家常菜", points: 8, energy: 8, result: "雖然只是簡單料理，兩人一起吃格外滿足。" },
+        { text: "買食材做特別料理（700）", points: 12, money: -700, energy: 12, result: "你們合作完成一桌料理，還拍照留念。" }
+      ]
+    },
+    {
+      title: "🛋️ 悠閒的居家日",
+      text: "今天沒有特別安排，小葵問你要不要在家放鬆。",
+      choices: [
+        { text: "一起看電視", points: 5, energy: 10, result: "你們窩在客廳看節目，疲勞也慢慢散去。" },
+        { text: "翻看以前的合照", points: 9, result: "回憶起一路走來的點滴，你們都笑了。" }
+      ]
+    },
+    {
+      title: "🛍️ 生活用品採買",
+      text: "家裡的日用品快用完了，小葵列了一張共同採買清單。",
+      choices: [
+        { text: "挑特價品一起補貨（900）", points: 7, money: -900, result: "你們有效率地買齊用品，還找到不少折扣。" },
+        { text: "先盤點家裡庫存", points: 4, result: "確認還有備用品，省下了不必要的開銷。" }
+      ]
+    }
+  ];
+
+  function showDateEvent(love) {
+    const eventPool = love.cohabiting ? DATE_EVENTS.concat(COHAB_DATE_EVENTS) : DATE_EVENTS;
+    const event = eventPool[Math.floor(Math.random() * eventPool.length)];
+    openModal(event.title, event.text, event.choices.map((choice) => ({
+      text: choice.text,
+      cls: "modal-btn",
+      onClick: () => {
+        const cost = Math.max(0, -(choice.money || 0));
+        if (state.money < cost) {
+          sfx.error();
+          showToast("錢包餘額不足，選另一個方式吧！");
+          return;
+        }
+        const change = choice.money || 0;
+        state.money += change;
+        if (change < 0) state.stats.totalSpent -= change;
+        if (change > 0) state.stats.totalEarned += change;
+        love.points = clamp(love.points + (choice.points || 0));
+        state.energy = Math.max(0, Math.min(state.maxEnergy, state.energy + (choice.energy || 0)));
+        love.last = state.day;
+        saveState();
+        renderUI();
+        openModal("💕 美好的回憶", `${choice.result}<br><b>好感 +${choice.points || 0}${change ? `｜${change < 0 ? "花費" : "獲得"} ${formatNum(Math.abs(change))} 日元` : ""}</b>`, [
+          { text: "知道了", cls: "modal-btn", onClick: closeModal }
+        ]);
+      }
+    })).concat([{ text: "關閉", cls: "modal-btn secondary", onClick: closeModal }]));
+  }
+
+  function act(cost, mins, points, msg) {
+    if (state.money < cost) { sfx.error(); showToast("錢包餘額不足！"); return; }
+    const love = getLove();
+    state.money -= cost;
+    state.stats.totalSpent += cost;
+    love.points = clamp(love.points + points);
+    love.last = state.day;
+    if (love.girlfriend && love.bento !== state.day) {
+      love.bento = state.day;
+      state.energy = Math.min(state.maxEnergy, state.energy + 20);
+      msg += "｜女友便當：精力 +20";
+    }
+    closeModal();
+    sfx.eat();
+    showToast(`${msg}｜好感 ${love.points}`);
+    advanceTime(mins);
+    saveState();
+    renderUI();
+    const eventChance = Math.min(0.78, 0.35 + love.points / 500 + (love.cohabiting ? 0.18 : love.girlfriend ? 0.10 : 0));
+    if (!state.gameOver && !document.getElementById("modal-backdrop").classList.contains("open") && Math.random() < eventChance) {
+      showDateEvent(love);
+    }
+  }
+
+  function confess() {
+    const love = getLove();
+    const ok = Math.random() < 0.8;
+    if (ok) { love.girlfriend = true; love.cohabiting = true; sfx.fanfare(); }
+    else { love.points = clamp(love.points - 20); sfx.error(); }
+    love.last = state.day;
+    saveState();
+    openModal(ok ? "💕 告白成功" : "💧 告白失敗",
+      ok ? "小葵紅著臉點頭了。你們決定開始交往並搬到一起住；之後每天第一次互動，她會帶便當給你，也會遇到更多同居生活事件。" : "「我們再多認識一下吧。」好感 -20",
+      [{ text: "知道了", cls: "modal-btn", onClick: closeModal }]);
+  }
+
+  btn.onclick = () => {
+    if (state.gameOver) return;
+    neglect();
+    saveState();
+    const love = getLove();
+    const stage = love.cohabiting ? "女朋友・同居中" : love.girlfriend ? "女朋友" : love.points >= 30 ? "曖昧中" : "剛認識";
+    const choices = [
+      { text: "聊天", cls: "modal-btn", onClick: () => act(0, 30, 5, "聊得很開心") },
+      { text: "約會 2,000", cls: "modal-btn", onClick: () => act(2000, 180, 15, "一起去看了煙火") },
+      { text: "送花 800", cls: "modal-btn", onClick: () => act(800, 30, 8, "她很喜歡那束花") }
+    ];
+    if (!love.girlfriend && love.points >= 70) choices.push({ text: "告白", cls: "modal-btn danger", onClick: confess });
+    choices.push({ text: "關閉", cls: "modal-btn secondary", onClick: closeModal });
+    openModal("💕 花店店員 小葵",
+      `<div class="stat-row"><span>關係</span><span>${stage}</span></div>` +
+      `<div class="stat-row"><span>好感度</span><span>${love.points} / 100</span></div>` +
+      `<div class="stat-row"><span>隨機事件機率</span><span>${Math.round(Math.min(0.78, 0.35 + love.points / 500 + (love.cohabiting ? 0.18 : love.girlfriend ? 0.10 : 0)) * 100)}%</span></div><br>超過 3 天沒互動，好感會下降。`,
+      choices);
+  };
+})();
+</script>
